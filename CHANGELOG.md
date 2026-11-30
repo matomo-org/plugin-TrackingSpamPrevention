@@ -1,6 +1,6 @@
 ## Changelog
 
-# 5.2.2
+# 5.2.2 - 2026-11-30
 - An IP set via the `cip` tracking parameter is now only banned for reaching the maximum number of actions per visit when the request's token_auth has Super User access. With any other token, tracking of the request is still stopped, but the IP is not banned
 
 # 5.2.1 - 2026-09-28
