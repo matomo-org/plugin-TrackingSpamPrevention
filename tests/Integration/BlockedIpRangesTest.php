@@ -197,6 +197,28 @@ class BlockedIpRangesTest extends IntegrationTestCase
         $ranges->updateBlockedIpRanges();
     }
 
+    /**
+     * @dataProvider getIpv6AddressesWithDottedQuad
+     */
+    public function test_banIp_usesFullPrefixForIpv6WithDottedQuad($ip, $index, $neighbour)
+    {
+        $this->ranges->banIp($ip);
+        $this->assertSame([$index => [$ip . '/128']], $this->ranges->getBlockedRanges());
+
+        $this->assertTrue($this->ranges->isExcluded($ip));
+        // an IP with the same index must not be blocked, as the range covers only the banned IP
+        $this->assertFalse($this->ranges->isExcluded($neighbour));
+    }
+
+    public function getIpv6AddressesWithDottedQuad()
+    {
+        return [
+            'IPv4-mapped' => ['::ffff:192.0.2.1', '::ffff:192.', '::ffff:192.0.2.2'],
+            'IPv4-compatible' => ['::192.0.2.1', '::192.', '::192.0.2.2'],
+            'NAT64' => ['64:ff9b::192.0.2.1', '64:ff9b::192.', '64:ff9b::192.168.0.1'],
+        ];
+    }
+
     public function isExcluded_ipv4()
     {
         $this->ranges->banIp(['10.10.10.10']);
