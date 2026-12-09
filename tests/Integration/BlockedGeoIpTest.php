@@ -10,6 +10,7 @@
 namespace Piwik\Plugins\TrackingSpamPrevention\tests\Integration;
 
 use Piwik\Plugins\TrackingSpamPrevention\BlockedGeoIp;
+use Piwik\Plugins\TrackingSpamPrevention\Configuration;
 use Piwik\Plugins\TrackingSpamPrevention\SystemSettings;
 use Piwik\Plugins\UserCountry\LocationProvider;
 use Piwik\Tests\Framework\TestCase\IntegrationTestCase;
@@ -70,8 +71,11 @@ class BlockedGeoIpTest extends IntegrationTestCase
 
     public function test_isExcludedProvider_matchesBeijingBaiduNetcomOnTheDefaultList()
     {
-        // nothing stored, so the setting falls back to the default list
-        $blockedGeoIp = $this->makeGeoIpDetecting('Beijing Baidu Netcom Science and Technology Co., Ltd.', new SystemSettings());
+        // setUp() leaves a custom list in the shared settings storage, so put the default list back explicitly
+        $settings = new SystemSettings();
+        $settings->organisationBlockList->setValue(Configuration::DEFAULT_GEOIP_MATCH_PROVIDERS);
+
+        $blockedGeoIp = $this->makeGeoIpDetecting('Beijing Baidu Netcom Science and Technology Co., Ltd.', $settings);
 
         $this->assertTrue($blockedGeoIp->isExcludedProvider('127.0.0.1', 'en'));
     }
