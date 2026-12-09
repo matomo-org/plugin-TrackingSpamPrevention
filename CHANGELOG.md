@@ -1,5 +1,8 @@
 ## Changelog
 
+# 5.2.4
+- Added Beijing Baidu Netcom to the default organisation block list, so installs that use the default list exclude tracking requests from its servers
+
 # 5.2.3 - 2026-12-07
 - Fixed banning an IPv6 address written with a dotted quad (eg `::ffff:192.0.2.1`) for reaching the maximum number of actions per visit: it was banned as a /32 range, which blocked many other IPs, instead of only the IP itself
 

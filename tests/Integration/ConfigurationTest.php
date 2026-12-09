@@ -69,6 +69,12 @@ class ConfigurationTest extends IntegrationTestCase
         }
     }
 
+    public function test_defaultBlockList_containsBeijingBaiduNetcom()
+    {
+        // added for automated traffic from Baidu servers; "baidu" alone would match more organisations
+        $this->assertContains('beijing baidu netcom', Configuration::DEFAULT_GEOIP_MATCH_PROVIDERS);
+    }
+
     public function test_defaultBlockList_entriesAreLowercaseAndUnique()
     {
         $providers = Configuration::DEFAULT_GEOIP_MATCH_PROVIDERS;

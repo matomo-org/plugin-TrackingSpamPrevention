@@ -11,6 +11,7 @@ namespace Piwik\Plugins\TrackingSpamPrevention\tests\Integration;
 
 use Piwik\Plugins\TrackingSpamPrevention\BlockedGeoIp;
 use Piwik\Plugins\TrackingSpamPrevention\SystemSettings;
+use Piwik\Plugins\UserCountry\LocationProvider;
 use Piwik\Tests\Framework\TestCase\IntegrationTestCase;
 
 /**
@@ -67,9 +68,49 @@ class BlockedGeoIpTest extends IntegrationTestCase
         $this->assertFalse($this->blockedGeoIp->isExcludedProvider('127.0.0.1', 'en'));
     }
 
+    public function test_isExcludedProvider_matchesBeijingBaiduNetcomOnTheDefaultList()
+    {
+        // nothing stored, so the setting falls back to the default list
+        $blockedGeoIp = $this->makeGeoIpDetecting('Beijing Baidu Netcom Science and Technology Co., Ltd.', new SystemSettings());
+
+        $this->assertTrue($blockedGeoIp->isExcludedProvider('127.0.0.1', 'en'));
+    }
+
+    public function test_isExcludedProvider_ignoresBeijingBaiduNetcomWithACustomList()
+    {
+        $settings = new SystemSettings();
+        $settings->organisationBlockList->setValue(['my custom org']);
+
+        $blockedGeoIp = $this->makeGeoIpDetecting('Beijing Baidu Netcom Science and Technology Co., Ltd.', $settings);
+
+        $this->assertFalse($blockedGeoIp->isExcludedProvider('127.0.0.1', 'en'));
+    }
+
     public function test_isExcluded_When_UserCountryPluginIsDisabled()
     {
         \Piwik\Plugin\Manager::getInstance()->deactivatePlugin('UserCountry');
         $this->assertFalse($this->blockedGeoIp->isExcludedProvider('127.0.0.1', 'en'));
+    }
+
+    /**
+     * The test geolocation provider reports no organisation, so the organisation has to be supplied
+     * to exercise the matching at all.
+     */
+    private function makeGeoIpDetecting(string $organisation, SystemSettings $settings): BlockedGeoIp
+    {
+        return new class ($settings, $organisation) extends BlockedGeoIp {
+            private $organisation;
+
+            public function __construct(SystemSettings $settings, string $organisation)
+            {
+                parent::__construct($settings);
+                $this->organisation = $organisation;
+            }
+
+            public function detectLocation($ip, $language)
+            {
+                return [LocationProvider::ORG_KEY => $this->organisation];
+            }
+        };
     }
 }
