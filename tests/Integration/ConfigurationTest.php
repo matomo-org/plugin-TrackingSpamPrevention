@@ -75,6 +75,14 @@ class ConfigurationTest extends IntegrationTestCase
         $this->assertContains('beijing baidu netcom', Configuration::DEFAULT_GEOIP_MATCH_PROVIDERS);
     }
 
+    public function test_entriesAddedAfter520_areInTheDefaultBlockList()
+    {
+        // the 5.2.0 update treats a list lacking only these entries as an unchanged default list
+        foreach (Configuration::DEFAULT_GEOIP_MATCH_PROVIDERS_ADDED_AFTER_5_2_0 as $provider) {
+            $this->assertContains($provider, Configuration::DEFAULT_GEOIP_MATCH_PROVIDERS);
+        }
+    }
+
     public function test_defaultBlockList_entriesAreLowercaseAndUnique()
     {
         $providers = Configuration::DEFAULT_GEOIP_MATCH_PROVIDERS;

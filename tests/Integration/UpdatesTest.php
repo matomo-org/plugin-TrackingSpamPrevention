@@ -164,6 +164,22 @@ class UpdatesTest extends IntegrationTestCase
         $this->assertArrayNotHasKey(Configuration::KEY_GEOIP_MATCH_PROVIDERS, Config::getInstance()->TrackingSpamPrevention);
     }
 
+    public function test_update520_defaultListWithoutLaterAdditions_doesNotStoreSettingButRemovesKey()
+    {
+        Config::getInstance()->TrackingSpamPrevention = [
+            Configuration::KEY_GEOIP_MATCH_PROVIDERS => array_values(array_diff(
+                Configuration::DEFAULT_GEOIP_MATCH_PROVIDERS,
+                Configuration::DEFAULT_GEOIP_MATCH_PROVIDERS_ADDED_AFTER_5_2_0
+            )),
+        ];
+
+        $this->runUpdate520();
+
+        // nothing stored, so the later additions apply as well
+        $this->assertSame(Configuration::DEFAULT_GEOIP_MATCH_PROVIDERS, $this->makeSettings()->organisationBlockList->getValue());
+        $this->assertArrayNotHasKey(Configuration::KEY_GEOIP_MATCH_PROVIDERS, Config::getInstance()->TrackingSpamPrevention);
+    }
+
     public function test_update520_emptiedList_storesEmptyListToKeepBlockingDisabled()
     {
         Config::getInstance()->TrackingSpamPrevention = [
