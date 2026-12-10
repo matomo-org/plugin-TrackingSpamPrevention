@@ -17,6 +17,7 @@ use Piwik\Plugins\TrackingSpamPrevention\SystemSettings;
 use Piwik\Plugins\TrackingSpamPrevention\Updates_5_0_11;
 use Piwik\Plugins\TrackingSpamPrevention\Updates_5_1_0;
 use Piwik\Plugins\TrackingSpamPrevention\Updates_5_2_0;
+use Piwik\Plugins\TrackingSpamPrevention\Updates_5_2_4;
 use Piwik\Settings\Storage\Factory;
 use Piwik\Tests\Framework\TestCase\IntegrationTestCase;
 use Piwik\Updater;
@@ -24,6 +25,7 @@ use Piwik\Updater;
 require_once PIWIK_INCLUDE_PATH . '/plugins/TrackingSpamPrevention/Updates/5.0.11.php';
 require_once PIWIK_INCLUDE_PATH . '/plugins/TrackingSpamPrevention/Updates/5.1.0.php';
 require_once PIWIK_INCLUDE_PATH . '/plugins/TrackingSpamPrevention/Updates/5.2.0.php';
+require_once PIWIK_INCLUDE_PATH . '/plugins/TrackingSpamPrevention/Updates/5.2.4.php';
 
 /**
  * @group TrackingSpamPrevention
@@ -235,6 +237,70 @@ class UpdatesTest extends IntegrationTestCase
         $this->assertArrayNotHasKey(Configuration::KEY_GEOIP_MATCH_PROVIDERS, Config::getInstance()->TrackingSpamPrevention);
     }
 
+    public function test_update524_storedOldDefaultList_getsTheLaterAdditions()
+    {
+        // what saving the General Settings section stored before the later additions
+        $this->storeOrganisations(array_reverse($this->getDefaultListWithoutLaterAdditions()));
+
+        $this->runUpdate524();
+        $this->runUpdate524();
+
+        $expected = array_merge(
+            array_reverse($this->getDefaultListWithoutLaterAdditions()),
+            Configuration::DEFAULT_GEOIP_MATCH_PROVIDERS_ADDED_AFTER_5_2_0
+        );
+        $this->assertSame($expected, $this->loadStoredSettings()['organisation_block_list']);
+    }
+
+    public function test_update524_storedListWithACustomEntry_isLeftAlone()
+    {
+        $organisations = array_merge($this->getDefaultListWithoutLaterAdditions(), ['my custom org']);
+        $this->storeOrganisations($organisations);
+
+        $this->runUpdate524();
+
+        $this->assertSame($organisations, $this->loadStoredSettings()['organisation_block_list']);
+    }
+
+    public function test_update524_storedListWithoutAnOlderEntry_isLeftAlone()
+    {
+        // an admin removed an entry, so the list is no longer a copy of the default list
+        $organisations = array_values(array_diff($this->getDefaultListWithoutLaterAdditions(), ['hetzner online']));
+        $this->storeOrganisations($organisations);
+
+        $this->runUpdate524();
+
+        $this->assertSame($organisations, $this->loadStoredSettings()['organisation_block_list']);
+    }
+
+    public function test_update524_emptiedList_staysEmpty()
+    {
+        $this->storeOrganisations([]);
+
+        $this->runUpdate524();
+
+        $this->assertSame([], $this->makeSettings()->getBlockedOrganisations());
+    }
+
+    public function test_update524_nothingStored_staysUnstored()
+    {
+        $this->runUpdate524();
+
+        $this->assertArrayNotHasKey('organisation_block_list', $this->loadStoredSettings());
+        $this->assertSame(Configuration::DEFAULT_GEOIP_MATCH_PROVIDERS, $this->makeSettings()->getBlockedOrganisations());
+    }
+
+    public function test_update524_configOverride_leavesTheStoredListAlone()
+    {
+        $organisations = $this->getDefaultListWithoutLaterAdditions();
+        $this->storeOrganisations($organisations);
+        Config::getInstance()->TrackingSpamPrevention = ['organisation_block_list' => ['override org']];
+
+        $this->runUpdate524();
+
+        $this->assertSame($organisations, $this->loadStoredSettings()['organisation_block_list']);
+    }
+
     private function runUpdate()
     {
         $update = new Updates_5_1_0();
@@ -260,6 +326,30 @@ class UpdatesTest extends IntegrationTestCase
     private function loadStoredSettings(): array
     {
         return (new Factory())->getPluginStorage('TrackingSpamPrevention', '')->getBackend()->load();
+    }
+
+    private function runUpdate524()
+    {
+        $update = new Updates_5_2_4();
+        $update->doUpdate(new Updater());
+    }
+
+    private function getDefaultListWithoutLaterAdditions(): array
+    {
+        return array_values(array_diff(
+            Configuration::DEFAULT_GEOIP_MATCH_PROVIDERS,
+            Configuration::DEFAULT_GEOIP_MATCH_PROVIDERS_ADDED_AFTER_5_2_0
+        ));
+    }
+
+    /**
+     * Writes the stored value directly: a config override makes the setting unwritable.
+     */
+    private function storeOrganisations(array $organisations): void
+    {
+        $storage = (new Factory())->getPluginStorage('TrackingSpamPrevention', '');
+        $storage->setValue('organisation_block_list', $organisations);
+        $storage->save();
     }
 
     private function makeSettings(): SystemSettings
