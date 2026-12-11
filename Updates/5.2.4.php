@@ -11,8 +11,6 @@ namespace Piwik\Plugins\TrackingSpamPrevention;
 
 use Piwik\Config;
 use Piwik\Container\StaticContainer;
-use Piwik\Settings\FieldConfig;
-use Piwik\Settings\Storage\Factory as StorageFactory;
 use Piwik\Updater;
 use Piwik\Updates as PiwikUpdates;
 
@@ -32,16 +30,17 @@ class Updates_5_2_4 extends PiwikUpdates
 
     private function addLaterDefaultsToStoredDefaultList(): void
     {
-        // a config override shadows the stored value
+        $settings = StaticContainer::get(SystemSettings::class);
+        $setting = $settings->organisationBlockList;
+
+        // a config override shadows the stored value and makes the setting unwritable
         $pluginConfig = Config::getInstance()->TrackingSpamPrevention;
-        if (is_array($pluginConfig) && array_key_exists('organisation_block_list', $pluginConfig)) {
+        if (is_array($pluginConfig) && array_key_exists($setting->getName(), $pluginConfig)) {
             return;
         }
 
-        // read the storage rather than the setting, which reports the default list when nothing is stored
-        $storage = StaticContainer::get(StorageFactory::class)->getPluginStorage('TrackingSpamPrevention', '');
-        $organisations = $storage->getValue('organisation_block_list', null, FieldConfig::TYPE_ARRAY);
-
+        // an unset setting reports the current default list, which lacks nothing
+        $organisations = $setting->getValue();
         if (!is_array($organisations) || empty($organisations)) {
             return;
         }
@@ -56,9 +55,12 @@ class Updates_5_2_4 extends PiwikUpdates
             return;
         }
 
-        // written to the storage rather than through SystemSettings::save(), which would read the unchanged
-        // `block_clouds` setting as toggled and sync or clear the blocked IP ranges
-        $storage->setValue('organisation_block_list', array_values(array_merge($organisations, $missing)));
-        $storage->save();
+        // updates run as super user, but force writability in case that detection fails
+        $setting->setIsWritableByCurrentUser(true);
+        $setting->setValue(array_values(array_merge($organisations, $missing)));
+
+        // save the setting alone: SystemSettings::save() would read the unchanged `block_clouds` setting as
+        // toggled and sync or clear the blocked IP ranges
+        $setting->save();
     }
 }
