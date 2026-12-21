@@ -1,6 +1,6 @@
 ## Changelog
 
-# 5.2.4
+# 5.2.4 - 2026-12-21
 - Added Beijing Baidu Netcom to the default organisation block list, so installs that use the default list exclude tracking requests from its servers. This includes installs whose saved organisation block list is an unchanged copy of the default list, for example after saving the General Settings; a list that was changed is left as it is
 
 # 5.2.3 - 2026-12-07
